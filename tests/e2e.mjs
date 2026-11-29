@@ -391,6 +391,16 @@ try {
   assert.match(await page.locator('.numpad-display').innerText(), /Artikel-Nr\./);
   await page.locator('.line', { hasText: 'Pizza Salami' }).locator('.qty-btn').first().click();
 
+  // Pizza mit eigener "Ohne"-Auswahl: Rustica ohne Champignons
+  for (const ch of ['2', '2', '6']) await nk(ch);
+  await page.locator('.numpad .btn.primary').click();
+  assert.deepEqual(await page.locator('.extras.without .extra').allInnerTexts(), ['ohne Tomatensauce', 'ohne Käse', 'ohne Salami', 'ohne Champignons']);
+  await page.locator('.extras.without .extra', { hasText: 'ohne Champignons' }).click();
+  await shot('pizza-ohne');
+  await page.locator('.modal-foot .btn.primary').click();
+  assert.match(await page.locator('.line', { hasText: 'Rustica' }).innerText(), /ohne Champignons[\s\S]*11,40/);
+  await page.locator('.line', { hasText: 'Rustica' }).locator('.qty-btn').first().click();
+
   // Pizza halb/halb: 223 Salami + 222 Funghi in 40cm -> Preis der teureren Hälfte (19,90)
   for (const ch of ['2', '2', '3']) await nk(ch);
   await page.locator('.numpad .btn.primary').click();
@@ -402,6 +412,12 @@ try {
   await page.locator('.half-search input').fill('222');
   assert.equal(await page.locator('.half-opt').count(), 1);
   await page.locator('.half-opt', { hasText: 'Pizza Funghi' }).click();
+  // jede Hälfte mit eigener "Ohne"-Auswahl
+  const ohneGroups = page.locator('.extras.without');
+  assert.equal(await ohneGroups.count(), 2);
+  assert.deepEqual(await ohneGroups.nth(0).locator('.extra').allInnerTexts(), ['ohne Tomatensauce', 'ohne Käse', 'ohne Salami']);
+  assert.deepEqual(await ohneGroups.nth(1).locator('.extra').allInnerTexts(), ['ohne Tomatensauce', 'ohne Käse', 'ohne Champignons']);
+  await ohneGroups.nth(1).locator('.extra', { hasText: 'ohne Champignons' }).click();
   assert.match(await page.locator('.half-summary').innerText(), /½ 223 Pizza Salami[\s\S]*½ 222 Pizza Funghi[\s\S]*= 19,90 €[\s\S]*teurere Hälfte/);
   await page.locator('.extra', { hasText: 'Käserand' }).click();
   assert.match(await page.locator('.extra', { hasText: 'Knoblauch' }).innerText(), /gratis/);
@@ -410,7 +426,7 @@ try {
   assert.match(await page.locator('.modal-foot .btn.primary').innerText(), /22,40/); // 19,90 + 2,50
   await page.locator('.modal-foot .btn.primary').click();
   const halfLine = page.locator('.line', { hasText: 'halb/halb' });
-  assert.match(await halfLine.innerText(), /Pizza halb\/halb[\s\S]*40cm[\s\S]*½ 223 Pizza Salami \+ ½ 222 Pizza Funghi[\s\S]*Käserand[\s\S]*22,40/);
+  assert.match(await halfLine.innerText(), /Pizza halb\/halb[\s\S]*40cm[\s\S]*½ 223 Pizza Salami \+ ½ 222 Pizza Funghi[\s\S]*½ 222 ohne Champignons[\s\S]*Käserand[\s\S]*22,40/);
   // Bearbeiten zeigt halb/halb wieder; Halbieren aufheben -> normale Salami
   await halfLine.locator('.line-main').click();
   assert.equal(await page.locator('.half-opt.on').innerText().then((t) => /Pizza Funghi/.test(t)), true);

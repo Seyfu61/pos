@@ -10,7 +10,7 @@
 //   { t:'rule', dashed } / { t:'space', h }
 
 import { eur, fmtDateTime, fmtDayKey, fmtTime } from '../lib/util.js';
-import { ORDER_TYPES, PAYMENTS, STATIONS, extraLabel, lineStation } from '../lib/order.js';
+import { ORDER_TYPES, PAYMENTS, STATIONS, extraLabel, isWithout, lineStation } from '../lib/order.js';
 
 const text = (t, o = {}) => ({ t: 'text', text: t, ...o });
 const row = (left, right, o = {}) => ({ t: 'row', left, right, ...o });
@@ -151,7 +151,7 @@ export function kitchenTickets(order, categories = [], { size = 'large' } = {}) 
         b.push(text(`${l.qty}x HALB/HALB ${l.variant ?? ''}`.trim(), { bold: true, size: z.item }));
         for (const h of halfLines(l)) b.push(text(h, { bold: true, size: z.sub, indent: 28 }));
       } else b.push(text(`${l.qty}x ${lineTitle(l)}`, { bold: true, size: z.item }));
-      for (const e of l.extras ?? []) b.push(text(extraLabel(e), { size: z.sub, indent: 28, bold: e.prefix === 'ohne' }));
+      for (const e of l.extras ?? []) b.push(text(extraLabel(e), { size: z.sub, indent: 28, bold: isWithout(e) }));
       if (l.note) b.push(text(`» ${l.note}`, { size: z.sub, bold: true, indent: 28 }));
     });
     b.push(rule());

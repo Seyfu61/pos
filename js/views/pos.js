@@ -3,7 +3,7 @@
 import { html, useEffect, useMemo, useRef, useState, Icon, Modal, MoneyInput, Segmented, Stepper, useAppState } from '../lib/ui.js';
 import * as store from '../lib/store.js';
 import { compareNr, eur, fold, uid } from '../lib/util.js';
-import { ORDER_TYPES, HALF_PRICE_MODES, checkoutProblems, canHalve, halfPrice, priceForSize, timeToday, entriesToSelection, extraLabel, extraPrice, lineTotal, missingSelection, selectionEntries } from '../lib/order.js';
+import { ORDER_TYPES, HALF_PRICE_MODES, checkoutProblems, editorOpts, canHalve, halfPrice, priceForSize, timeToday, entriesToSelection, extraLabel, extraPrice, lineTotal, missingSelection, selectionEntries } from '../lib/order.js';
 import { customerReceipt, halfLines, kitchenTickets } from '../print/receipt.js';
 import { printReceipts } from '../print/index.js';
 import { CustomerPicker } from './customers.js';
@@ -43,13 +43,14 @@ function LineEditor({ product, line, onClose }) {
     [menu, cat],
   );
   const { settings } = useAppState();
-  const opts = product?.opts ?? [];
   const [variant, setVariant] = useState(line?.variantIndex ?? 0);
   // Halb/halb: zweite Hälfte aus derselben Kategorie
   const halvable = Boolean(product) && canHalve(cat);
   const [halving, setHalving] = useState(Boolean(line?.halves?.length));
   const [half, setHalf] = useState(() => (line?.halves?.[1] ? menu.products.find((p) => p.id === line.halves[1].productId) ?? null : null));
   const [halfQuery, setHalfQuery] = useState('');
+  // Auswahlgruppen: bei halb/halb je Hälfte eine eigene "Ohne"-Gruppe
+  const opts = editorOpts(product, halving ? half : null);
   const sizeLabel = product?.v?.[variant]?.[0] ?? '';
   const halfOptions = useMemo(() => {
     if (!halvable || !halving) return [];
@@ -70,14 +71,29 @@ function LineEditor({ product, line, onClose }) {
   const extras = [
     ...selectionEntries(opts, sel),
     ...extrasList.filter((e) => chosen.has(e.name)).map((e) => ({ id: e.id, name: e.name, price: priceOf(e) })),
-    // Angaben, die es in der Speisekarte nicht mehr gibt, bleiben an der Position erhalten.
-    ...(line?.extras ?? []).filter((e) => (e.group ? !opts.some((g) => g.name === e.group) : chosen.has(e.name) && !extrasList.some((x) => x.name === e.name))),
+    // Angaben, die es in der Speisekarte nicht mehr gibt, bleiben an der Position erhalten
+    // (nicht aber "Ohne" einer Hälfte, wenn nicht mehr halbiert wird).
+    ...(line?.extras ?? []).filter((e) =>
+      e.group ? !opts.some((g) => g.name === e.group) && !e.group.includes('½') && !(product?.opts ?? []).some((g) => g.name === e.group) : chosen.has(e.name) && !extrasList.some((x) => x.name === e.name),
+    ),
   ];
   const ownPrice = product ? (product.v[variant] ?? product.v[0])[1] : line.unitPrice;
   const halfOther = halving && half ? priceForSize(half, sizeLabel, variant) : null;
   const base = halfOther != null ? halfPrice(ownPrice, halfOther, settings.order.halfPrice) : ownPrice;
   const total = (base + extras.reduce((s, e) => s + e.price, 0)) * qty;
   const missing = [...missingSelection(opts, sel), ...(halving && !half ? ['zweite Hälfte'] : [])];
+
+  // Beim Halbieren gilt ein schon gewähltes "Ohne" für die erste Hälfte – und umgekehrt.
+  const toggleHalving = () => {
+    const next = { ...sel };
+    for (const g of (product?.opts ?? []).filter((g) => g.type === 'many')) {
+      const halfName = `${g.name} ½ ${product.nr || product.name}`;
+      if (halving) next[g.name] = new Set(sel[halfName] ?? []);
+      else next[halfName] = new Set(sel[g.name] ?? []);
+    }
+    setSel(next);
+    setHalving(!halving);
+  };
 
   const toggle = (name) => {
     const next = new Set(chosen);
@@ -140,7 +156,7 @@ function LineEditor({ product, line, onClose }) {
     </div>`}
     ${halvable &&
     html`<div class="half-box ${halving ? 'on' : ''}">
-      <button class="btn ${halving ? 'on' : ''}" aria-pressed=${halving} onClick=${() => setHalving(!halving)}>½ Pizza halbieren</button>
+      <button class="btn ${halving ? 'on' : ''}" aria-pressed=${halving} onClick=${toggleHalving}>½ Pizza halbieren</button>
       ${halving &&
       html`<div class="half-summary">
         <span>½ ${product.nr} ${product.name} <span class="muted">${eur(ownPrice)}</span></span>
@@ -165,7 +181,7 @@ function LineEditor({ product, line, onClose }) {
       </div>`}
     ${opts.map(
       (g) =>
-        html`<h3 class="section-title">${g.type === 'many' ? `${g.name} – Zutaten weglassen` : g.name}${g.required ? html` <span class="req">Pflicht</span>` : ''}</h3>
+        html`<h3 class="section-title">${g.type === 'many' ? `${g.label ?? g.name} – Zutaten weglassen` : g.name}${g.required ? html` <span class="req">Pflicht</span>` : ''}</h3>
           <div class="extras ${g.type === 'many' ? 'without' : 'choice'}">
             ${g.choices.map(([name, price], i) => {
               const on = g.type === 'many' ? sel[g.name]?.has(name) : sel[g.name] === i;

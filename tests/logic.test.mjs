@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { compareNr, eur, fold, normPhone, parseEur, stripAllergens } from '../js/lib/util.js';
-import { ORDER_TYPES, checkoutProblems, canHalve, halfPrice, priceForSize, fmtMinutes, isOpenOrder, nextStage, orderDue, timeToday, autoDeliveryFee, zoneFee, categoryStation, daySummary, defaultSelection, entriesToSelection, extraLabel, extraPrice, lineTotal, missingSelection, orderTotals, sameLine, selectionEntries } from '../js/lib/order.js';
+import { ORDER_TYPES, editorOpts, isWithout, checkoutProblems, canHalve, halfPrice, priceForSize, fmtMinutes, isOpenOrder, nextStage, orderDue, timeToday, autoDeliveryFee, zoneFee, categoryStation, daySummary, defaultSelection, entriesToSelection, extraLabel, extraPrice, lineTotal, missingSelection, orderTotals, sameLine, selectionEntries } from '../js/lib/order.js';
 import { removableIngredients, sauceChoices } from '../tools/fetch-menu.mjs';
 import { MENU_SCHEMA, makeLine, migrateMenu, seedMenu } from '../js/lib/store.js';
 import { CATEGORIES, PRODUCTS } from '../js/data/menu.js';
@@ -133,7 +133,7 @@ test('Gyros: Twister Pommes für 1,50 € Aufpreis, Nuggets/Wings: Sauce Pflicht
   assert.equal(PRODUCTS.find((p) => p.name === 'Krautsalat').opts, undefined);
   assert.equal(extraLabel({ name: 'Essig+Öl', price: 0, prefix: 'Dressing:' }), 'Dressing: Essig+Öl');
   // Sonst hat kein Artikel Auswahlgruppen
-  assert.equal(PRODUCTS.filter((p) => p.opts).length, 17 + 11 + 2 + 10);
+  assert.equal(PRODUCTS.filter((p) => p.opts).length, 17 + 11 + 2 + 10 + 41 + 9, 'Burger, Gyros, Nuggets/Wings, Salate, Pizza, Calzone');
 });
 
 test('Auswahl: Vorgabe, Einträge auf der Position, Bearbeiten, Pflichtfelder', () => {
@@ -253,8 +253,18 @@ test('Von Hand geänderte Speisekarte bekommt die neuen Auswahlmöglichkeiten, e
   const n7 = migrateMenu(v6b, seed);
   assert.deepEqual(n7.products.map((p) => p.id), seed.products.map((p) => p.id), 'gleiche Reihenfolge wie die mitgelieferte Karte');
   // nach Stufe 7 gelöscht -> bleibt gelöscht
-  const v7 = { ...n7, products: n7.products.filter((p) => p.id !== 'mayo') };
-  assert.equal(migrateMenu(v7, seed), v7);
+  const v8 = { ...n7, products: n7.products.filter((p) => p.id !== 'mayo') };
+  assert.equal(migrateMenu(v8, seed), v8);
+
+  // Stand nach Stufe 7: Pizzen bekommen die "Ohne"-Auswahl, eigene Preise bleiben
+  const v7 = JSON.parse(JSON.stringify(seed));
+  v7.schema = 7;
+  v7.edited = true;
+  for (const p of v7.products) if (p.cat === 259 || p.cat === 260) delete p.opts;
+  v7.products.find((p) => p.nr === '226').v[0][1] = 1199;
+  const n8 = migrateMenu(v7, seed);
+  const rustica = n8.products.find((p) => p.nr === '226');
+  assert.deepEqual([rustica.v[0][1], rustica.opts[0].choices.map((c) => c[0])], [1199, ['Tomatensauce', 'Käse', 'Salami', 'Champignons']]);
 
   // Stand nach Stufe 4: Joghurtdressing (bringstar) unter "Pizzabrötchen Extra" wird entfernt, die leere Kategorie entfällt
   const v4 = JSON.parse(JSON.stringify(seed));
@@ -376,6 +386,39 @@ test('Pizza halb/halb: Preis, Größe, Position', () => {
   const other = makeLine(salami, 1, { half: PRODUCTS.find((p) => p.nr === '224'), extras: l.extras, note: 'gut durch' });
   assert.ok(!sameLine({ ...l, unitPrice: 0 }, { ...other, unitPrice: 0 }));
   assert.ok(sameLine(l, { ...makeLine(salami, 1, { half: funghi, extras: l.extras, note: 'gut durch' }), key: 'x' }));
+});
+
+test('Pizza und Calzone: jeder Belag einzeln abwählbar', () => {
+  const ohne = (nr) => PRODUCTS.find((p) => p.nr === nr).opts;
+  assert.deepEqual(ohne('226'), [{ name: 'Ohne', type: 'many', prefix: 'ohne', choices: [['Tomatensauce', 0], ['Käse', 0], ['Salami', 0], ['Champignons', 0]] }], 'Rustica');
+  const names = (nr) => ohne(nr)[0].choices.map((c) => c[0]);
+  assert.deepEqual(names('229'), ['Tomatensauce', 'Käse', 'Salami', 'Paprika', 'Zwiebeln', 'Oliven', 'Ei'], 'Diavolo: ohne "frische"/"schwarze"');
+  assert.deepEqual(names('237'), ['Tomatensauce', 'Käse', 'Gyros', 'Zwiebeln', 'Peperoni', 'Hirtenkäse'], 'Gyros auf der Pizza ist abwählbar');
+  assert.deepEqual(names('253'), ['Rucola', 'Parmesan', 'Tomaten']);
+  assert.deepEqual(names('254'), ['Mozzarella', 'Tomaten', 'Basilikum']);
+  assert.deepEqual(names('257'), ['Spinat', 'Räucherlachs', 'Parmesan', 'Ei']);
+  assert.deepEqual(names('265'), ['Käse', 'Peperoniwurst', 'Peperoni', 'Hot Chilis', 'Zwiebeln'], 'Calzone');
+  for (const p of PRODUCTS.filter((p) => p.cat === 259 || p.cat === 260)) assert.ok(names(p.nr).length >= 2, p.name);
+  // Pizza-Extras und Pizzabrötchen ohne "Ohne"
+  assert.ok(PRODUCTS.filter((p) => p.cat === 269 || p.cat === 261).every((p) => !p.opts));
+  assert.deepEqual(removableIngredients('Tomatensauce, Käse, Gyros', { main: null }), ['Tomatensauce', 'Käse', 'Gyros']);
+});
+
+test('Halb/halb: jede Hälfte mit eigener "Ohne"-Auswahl', () => {
+  const salami = PRODUCTS.find((p) => p.nr === '223');
+  const funghi = PRODUCTS.find((p) => p.nr === '222');
+  assert.equal(editorOpts(salami), salami.opts);
+  const opts = editorOpts(salami, funghi);
+  assert.deepEqual(opts.map((g) => [g.name, g.prefix, g.choices.map((c) => c[0])]), [
+    ['Ohne ½ 223', '½ 223 ohne', ['Tomatensauce', 'Käse', 'Salami']],
+    ['Ohne ½ 222', '½ 222 ohne', ['Tomatensauce', 'Käse', 'Champignons']],
+  ]);
+  const entries = selectionEntries(opts, { 'Ohne ½ 222': new Set(['Champignons']) });
+  assert.deepEqual(entries.map(extraLabel), ['½ 222 ohne Champignons']);
+  assert.ok(isWithout(entries[0]) && isWithout({ prefix: 'ohne' }) && !isWithout({ prefix: 'mit' }) && !isWithout({}));
+  // Burger (keine Pizza) mit Pommes-Gruppe: "one"-Gruppen bleiben, "Ohne" je Hälfte
+  const burger = PRODUCTS.find((p) => p.nr === '101');
+  assert.deepEqual(editorOpts(burger, PRODUCTS.find((p) => p.nr === '100')).map((g) => g.name), ['Pommes', 'Ohne ½ 101', 'Ohne ½ 100']);
 });
 
 test('Abschluss: Rückfrage nur, wenn etwas fehlt', () => {

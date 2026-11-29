@@ -212,6 +212,11 @@ test('Halb/halb auf Küchen- und Kundenbon', () => {
   const p = texts(pizza);
   assert.ok(p.includes('1x HALB/HALB 40cm') && p.includes('½ 223 Pizza Salami') && p.includes('½ 222 Pizza Funghi') && p.includes('+ Käserand'));
   assert.equal(pizza.find((b) => b.text === '½ 222 Pizza Funghi').size, 'lx');
+  const withOhne = { ...half, extras: [...half.extras, { name: 'Champignons', price: 0, group: 'Ohne ½ 222', prefix: '½ 222 ohne' }] };
+  const t2 = kitchenTickets({ ...o, lines: [withOhne] })[0];
+  assert.equal(t2.find((b) => b.text === '½ 222 ohne Champignons')?.bold, true, '"ohne" einer Hälfte fett');
+  const c2 = customerReceipt({ ...o, lines: [withOhne] }, mergeSettings()).filter((b) => b.t === 'row');
+  assert.equal(c2.find((b) => b.left === '½ 222 ohne Champignons')?.right, '');
   assert.ok(texts(kitchen).includes('1x ½ 223 Pizza Salami + ½ 222 Pizza Funghi 40cm'), 'andere Seite: einzeilig');
   const c = texts(customerReceipt(o, mergeSettings()));
   assert.ok(c.includes('1x Pizza halb/halb 40cm') && c.includes('19,90') && c.includes('½ 223 Pizza Salami') && c.includes('½ 222 Pizza Funghi'));

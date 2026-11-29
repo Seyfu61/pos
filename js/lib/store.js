@@ -63,7 +63,8 @@ export function setView(view) {
 // 4: Joghurt klein · 5: Joghurtdressing unter "Pizzabrötchen Extra" entfernt
 // 6: Allergen-Kürzel entfernt, Pizzabrötchen mit den Pizza-Extras
 // 7: Saucen (BBQ, Süß-sauer, Ketchup, Mayo) unter Beilagen, Knoblauch bei den Pizza-Extras
-export const MENU_SCHEMA = 7;
+// 8: "Ohne"-Auswahl bei Pizza und Calzone
+export const MENU_SCHEMA = 8;
 
 // Artikel von bringstar, die ab einer Stufe entfernt wurden (ID -> Stufe).
 const REMOVED_SINCE = { 12450: 5 };

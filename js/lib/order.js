@@ -322,3 +322,21 @@ export function checkoutProblems(cart, totals, now = new Date()) {
   if (cart.dueTime && timeToday(cart.dueTime, now) < now) problems.push(`Die Uhrzeit ${cart.dueTime} Uhr ist schon vorbei.`);
   return problems;
 }
+
+/** Ist das eine "ohne"-Angabe (auch "½ 223 ohne")? – wird auf dem Küchenbon fett gedruckt. */
+export const isWithout = (e) => /(^|\s)ohne$/.test(e?.prefix ?? '');
+
+/**
+ * Auswahlgruppen im Dialog. Bei halb/halb bekommt jede Hälfte ihre eigene "Ohne"-Gruppe mit eigenen Zutaten;
+ * auf dem Bon steht dann z. B. "½ 222 ohne Champignons".
+ */
+export function editorOpts(product, half = null) {
+  const opts = product?.opts ?? [];
+  if (!half) return opts;
+  const tag = (p) => p.nr || p.name;
+  const forHalf = (p) =>
+    (p.opts ?? [])
+      .filter((g) => g.type === 'many')
+      .map((g) => ({ ...g, name: `${g.name} ½ ${tag(p)}`, prefix: `½ ${tag(p)} ${g.prefix ?? ''}`.trim(), label: `½ ${[p.nr, p.name].filter(Boolean).join(' ')}` }));
+  return [...opts.filter((g) => g.type !== 'many'), ...forHalf(product), ...forHalf(half)];
+}

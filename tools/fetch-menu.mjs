@@ -30,18 +30,21 @@ const NO_STATION = DRINKS; // erscheinen auf keinem Küchenbon; alles andere geh
 //            default (vorausgewählt), required (ohne Wahl kein Hinzufügen), choices: [[Name, Aufpreis in Cent]] }
 
 const MAIN_INGREDIENT = /rindfleisch|pommes|chicken|nuggets|^gyros/i; // gehört zum Gericht, nicht abwählbar
-const ADJECTIVE = /^(knackige[rn]?|rote[n]?|hausgemachte[rn]?|gebratene[rn]?|scharfe[n]?|frische[n]?)\s+/i;
+const ADJECTIVE = /^(knackige[rns]?|rote[rns]?|hausgemachte[rns]?|gebratene[rns]?|scharfe[rns]?|frische[rns]?|schwarze[rns]?|gekochte[rns]?)\s+/i;
 const INGREDIENT_FIXES = { '2 Spiegeleiern': 'Spiegeleier' };
 
-/** Zutaten aus der Beschreibung, die man weglassen kann ("mit 180g Rindfleisch, Ketchup, Tomaten und Twister Pommes"). */
-export function removableIngredients(desc) {
+/**
+ * Zutaten aus der Beschreibung, die man weglassen kann ("mit 180g Rindfleisch, Ketchup, Tomaten und Twister Pommes").
+ * main: Zutaten, die zum Gericht gehören und nicht abwählbar sind (null = alle abwählbar, z. B. bei Pizza).
+ */
+export function removableIngredients(desc, { main = MAIN_INGREDIENT } = {}) {
   const out = [];
   // Allergen-Angaben in Klammern zuerst entfernen – sie enthalten selbst Kommas.
   const text = String(desc ?? '').replace(/\([^)]*\)/g, '').replace(/^mit\s+/i, '');
   for (let part of text.split(/,\s*|\s+und\s+/)) {
     part = part.replace(/\s+/g, ' ').trim();
     part = INGREDIENT_FIXES[part] ?? part.replace(ADJECTIVE, '');
-    if (!part || MAIN_INGREDIENT.test(part)) continue;
+    if (!part || main?.test(part)) continue;
     part = part[0].toUpperCase() + part.slice(1);
     if (!out.includes(part)) out.push(part);
   }
@@ -61,6 +64,10 @@ const OPTION_RULES = [
       { name: 'Pommes', type: 'one', prefix: 'mit', default: 0, choices: [['Twister Pommes', 0], ['Pommes', 0]] },
       { name: 'Ohne', type: 'many', prefix: 'ohne', choices: removableIngredients(item.desc).map((i) => [i, 0]) },
     ],
+  },
+  {
+    cat: /^(pizza|calzone)$/i, // jeder Belag aus der Beschreibung abwählbar ("ohne Champignons")
+    build: (item) => [{ name: 'Ohne', type: 'many', prefix: 'ohne', choices: removableIngredients(item.desc, { main: null }).map((i) => [i, 0]) }],
   },
   {
     cat: /^gyros/i,
