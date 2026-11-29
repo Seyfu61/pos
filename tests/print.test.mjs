@@ -129,10 +129,13 @@ test('Kundenbon enthält alle Angaben', () => {
   assert.ok(texts(customerReceipt({ ...order, type: 'dinein' }, mergeSettings())).includes('DINEIN  #7'));
 });
 
-test('Lieferbon trägt einen Google-Maps-QR-Code zur Adresse', () => {
-  const url = 'https://www.google.com/maps/dir/?api=1&destination=G%C3%B6ttinger+Stra%C3%9Fe+12a%2C+37124+Rosdorf';
+test('Lieferbon trägt einen QR-Code mit der Route zur Adresse (Apple Karten)', () => {
+  const url = 'https://maps.apple.com/?daddr=G%C3%B6ttinger+Stra%C3%9Fe+12a%2C+37124+Rosdorf&dirflg=d';
   assert.equal(mapsUrl(order.customer), url);
-  assert.equal(new URL(url).searchParams.get('destination'), 'Göttinger Straße 12a, 37124 Rosdorf');
+  assert.equal(new URL(url).searchParams.get('daddr'), 'Göttinger Straße 12a, 37124 Rosdorf');
+  assert.equal(new URL(url).searchParams.get('dirflg'), 'd', 'Autoroute');
+  const google = mapsUrl(order.customer, 'google');
+  assert.equal(google, 'https://www.google.com/maps/dir/?api=1&destination=G%C3%B6ttinger+Stra%C3%9Fe+12a%2C+37124+Rosdorf');
   assert.equal(mapsUrl({ name: 'Ohne Adresse', city: 'Rosdorf' }), '');
   assert.equal(mapsUrl(null), '');
   const qr = (o, s = mergeSettings()) => customerReceipt(o, s).filter((b) => b.t === 'qr');
@@ -145,6 +148,9 @@ test('Lieferbon trägt einen Google-Maps-QR-Code zur Adresse', () => {
   assert.equal(qr({ ...order, customer: { name: 'Laufkunde' } }).length, 0, 'nicht ohne Adresse');
   assert.equal(qr({ ...order, customer: null }).length, 0);
   assert.equal(qr(order, mergeSettings({ printer: { mapsQr: false } })).length, 0, 'abschaltbar');
+  assert.equal(qr(order)[0].caption, 'Route in Apple Karten: QR-Code scannen');
+  const g = qr(order, mergeSettings({ printer: { mapsProvider: 'google' } }))[0];
+  assert.deepEqual([g.data, g.caption], [google, 'Route in Google Maps: QR-Code scannen']);
   assert.equal(kitchenTickets(order).flat().filter((b) => b.t === 'qr').length, 0, 'nicht auf den Küchenbons');
 });
 

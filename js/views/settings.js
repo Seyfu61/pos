@@ -9,7 +9,7 @@ import { HALF_PRICE_MODES, ORDER_TYPES, STATION_SIDES, categoryStation } from '.
 import { DRIVERS, openDrawer, printReceipts, renderReceipt } from '../print/index.js';
 import { endpointUrl } from '../print/webprnt.js';
 import { paperDots } from '../print/raster.js';
-import { KITCHEN_SIZE_LABELS, kitchenTickets, sampleOrder, testPage } from '../print/receipt.js';
+import { KITCHEN_SIZE_LABELS, MAPS_PROVIDERS, kitchenTickets, sampleOrder, testPage } from '../print/receipt.js';
 
 const TABS = [
   { value: 'shop', label: 'Betrieb' },
@@ -111,7 +111,11 @@ function PrinterTab() {
         <div class="field wide">
           <label class="check"><input type="checkbox" checked=${p.printKitchen} onChange=${(e) => set({ printKitchen: e.target.checked })} /> Küchenbons drucken (Pizzaseite und Küchenseite getrennt)</label>
           <label class="check"><input type="checkbox" checked=${p.printCustomer} onChange=${(e) => set({ printCustomer: e.target.checked })} /> Kundenbon drucken</label>
-          <label class="check"><input type="checkbox" checked=${p.mapsQr !== false} onChange=${(e) => set({ mapsQr: e.target.checked })} /> Google-Maps-QR-Code mit der Lieferadresse auf dem Kundenbon</label>
+          <label class="check"><input type="checkbox" checked=${p.mapsQr !== false} onChange=${(e) => set({ mapsQr: e.target.checked })} /> QR-Code mit der Route zur Lieferadresse auf dem Kundenbon</label>
+          ${p.mapsQr !== false &&
+          html`<div class="field top-gap"><span class="field-label">QR-Code öffnet</span>
+            <${Segmented} options=${Object.entries(MAPS_PROVIDERS).map(([value, label]) => ({ value, label }))} value=${p.mapsProvider ?? 'apple'} onChange=${(mapsProvider) => set({ mapsProvider })} />
+          </div>`}
           ${star && html`<label class="check"><input type="checkbox" checked=${p.drawer} onChange=${(e) => set({ drawer: e.target.checked })} /> Kassenschublade bei jeder Bestellung öffnen</label>`}
         </div>
       </div>

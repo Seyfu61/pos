@@ -20,11 +20,17 @@ const box = (t, o = {}) => ({ t: 'box', text: t, ...o });
 
 const typeLabel = (order) => (ORDER_TYPES[order.type] ?? String(order.type ?? '')).toUpperCase();
 
-/** Google-Maps-Link, der die Route zur Lieferadresse öffnet (für den QR-Code auf dem Bon). */
-export function mapsUrl(customer) {
+export const MAPS_PROVIDERS = { apple: 'Apple Karten', google: 'Google Maps' };
+
+/**
+ * Link, der die Route zur Lieferadresse öffnet (für den QR-Code auf dem Bon).
+ * apple: öffnet am iPhone direkt Apple Karten mit Autoroute · google: Google Maps
+ */
+export function mapsUrl(customer, provider = 'apple') {
   const address = [customer?.street, [customer?.zip, customer?.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   if (!customer?.street || !address) return '';
-  return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination: address })}`;
+  if (provider === 'google') return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination: address })}`;
+  return `https://maps.apple.com/?${new URLSearchParams({ daddr: address, dirflg: 'd' })}`;
 }
 
 const halfTitle = (h) => `½ ${[h.nr, h.name].filter(Boolean).join(' ')}`;
@@ -82,8 +88,9 @@ export function customerReceipt(order, settings) {
   b.push(space(4), box(`${typeLabel(order)}  #${order.dayNr}`, { size: 'l' }), space(6));
   if (order.dueAt) b.push(text(`${order.type === 'pickup' ? 'Abholung' : 'Lieferung'} um ${fmtTime(order.dueAt)} Uhr`, { bold: true, size: 'l' }));
   if (customerBlock(b, order, { large: order.type === 'delivery' })) b.push(space(2));
-  const maps = order.type === 'delivery' && settings.printer?.mapsQr !== false ? mapsUrl(order.customer) : '';
-  if (maps) b.push({ t: 'qr', data: maps, caption: 'Route in Google Maps: QR-Code scannen' });
+  const provider = MAPS_PROVIDERS[settings.printer?.mapsProvider] ? settings.printer.mapsProvider : 'apple';
+  const maps = order.type === 'delivery' && settings.printer?.mapsQr !== false ? mapsUrl(order.customer, provider) : '';
+  if (maps) b.push({ t: 'qr', data: maps, caption: `Route in ${MAPS_PROVIDERS[provider]}: QR-Code scannen` });
   if (order.note) b.push(text(`» ${order.note}`, { bold: true }));
   b.push(rule());
 

@@ -39,7 +39,7 @@ Reines HTML/CSS/JavaScript ohne Build-Schritt und ohne Server – alle Daten lie
 - **Bons**: Küchenbons getrennt für **Pizzaseite** und **Küchenseite** (groß, ohne Preise; darunter klein, was die
   jeweils andere Seite für dieselbe Bestellung macht; Getränke stehen auf keinem Küchenbon) und Kundenbon (mit Adresse, MwSt.-Ausweis, standardmäßig 2×).
   Welche Kategorie auf welchem Küchenbon steht, lässt sich je Kategorie einstellen. Nachdruck, Storno, Tagesbericht.
-  Bei Lieferungen steht auf dem Kundenbon ein **QR-Code**, der in Google Maps die Route zur Lieferadresse öffnet.
+  Bei Lieferungen steht auf dem Kundenbon ein **QR-Code**, der in Apple Karten (oder wahlweise Google Maps) die Route zur Lieferadresse öffnet.
 - **Offline**: als App auf dem Home-Bildschirm installierbar, läuft auch ohne Internet.
 
 ## Auf dem iPad einrichten

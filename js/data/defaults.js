@@ -23,7 +23,8 @@ export const DEFAULT_SETTINGS = {
     customerCopies: 2, // Anzahl Kundenbons je Bestellung
     printKitchen: true,
     kitchenSize: 'large', // Schrift der Küchenbons: normal | large | xlarge
-    mapsQr: true, // Google-Maps-QR-Code mit der Lieferadresse auf dem Kundenbon
+    mapsQr: true, // QR-Code mit der Route zur Lieferadresse auf dem Kundenbon
+    mapsProvider: 'apple', // apple | google
   },
   ui: {
     numpad: true, // Nummernfeld an der Kasse einblenden
