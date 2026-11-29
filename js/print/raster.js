@@ -103,7 +103,8 @@ export function renderBlocks(blocks, { width = 576 } = {}) {
         ctx.fillStyle = '#000';
         ctx.fillRect(0, top, width, h);
       });
-      lines.forEach((line, i) => drawText(line, width / 2, top + 6 + i * lh + ascent, bf, 'center', '#fff'));
+      const left = b.align === 'left';
+      lines.forEach((line, i) => drawText(line, left ? pad + 10 : width / 2, top + 6 + i * lh + ascent, bf, left ? 'left' : 'center', '#fff'));
       y += h;
     } else if (b.t === 'qr') {
       // Fehlerkorrektur M; rundum bleibt die vorgeschriebene Ruhezone von 4 Modulen weiß.

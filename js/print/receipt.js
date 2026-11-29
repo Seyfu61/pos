@@ -44,6 +44,23 @@ export function lineTitle(line) {
 /** Die beiden Hälften als eigene Zeilen (für Küchen- und Kundenbon). */
 export const halfLines = (line) => (line.halves ?? []).map(halfTitle);
 
+/**
+ * Angaben einer halb/halb-Pizza aufteilen: "ohne" je Hälfte (Gruppe "… ½ 223") und der Rest für die ganze Pizza.
+ * Die Hälften-Angaben bekommen ihre Bezeichnung ohne Hälften-Kürzel ("ohne Champignons").
+ */
+export function splitHalfExtras(line) {
+  const halves = line.halves ?? [];
+  const tags = halves.map((h) => `½ ${h.nr || h.name}`);
+  const perHalf = halves.map(() => []);
+  const rest = [];
+  for (const e of line.extras ?? []) {
+    const k = e.group ? tags.findIndex((t) => e.group.endsWith(t)) : -1;
+    if (k >= 0) perHalf[k].push({ ...e, prefix: String(e.prefix ?? '').replace(tags[k], '').trim() });
+    else rest.push(e);
+  }
+  return { perHalf, rest };
+}
+
 function header(b, shop) {
   if (shop.name) b.push(text(shop.name, { align: 'center', size: 'xl', bold: true }));
   for (const l of [shop.line1, shop.line2, shop.phone && `Tel. ${shop.phone}`, shop.taxId]) {
@@ -95,10 +112,20 @@ export function customerReceipt(order, settings) {
   b.push(rule());
 
   for (const l of order.lines) {
-    const head = l.halves?.length ? [l.name, l.variant].filter(Boolean).join(' ') : lineTitle(l);
-    b.push(row(`${l.qty}x ${head}`, eur(l.unitPrice * l.qty, { symbol: false }), { bold: true }));
-    for (const h of halfLines(l)) b.push(text(h, { indent: 28 }));
-    for (const e of l.extras ?? []) b.push(row(extraLabel(e), e.price ? eur(e.price * l.qty, { symbol: false }) : '', { indent: 28 }));
+    const extraRow = (e, indent) => row(extraLabel(e), e.price ? eur(e.price * l.qty, { symbol: false }) : '', { indent });
+    if (l.halves?.length) {
+      // halb/halb: jede Hälfte mit ihren "ohne", danach Extras für die ganze Pizza
+      const { perHalf, rest } = splitHalfExtras(l);
+      b.push(row(`${l.qty}x ${[l.name, l.variant].filter(Boolean).join(' ')}`, eur(l.unitPrice * l.qty, { symbol: false }), { bold: true }));
+      l.halves.forEach((h, k) => {
+        b.push(text(halfTitle(h), { indent: 28 }));
+        for (const e of perHalf[k]) b.push(extraRow(e, 56));
+      });
+      for (const e of rest) b.push(extraRow(e, 28));
+    } else {
+      b.push(row(`${l.qty}x ${lineTitle(l)}`, eur(l.unitPrice * l.qty, { symbol: false }), { bold: true }));
+      for (const e of l.extras ?? []) b.push(extraRow(e, 28));
+    }
     if (l.note) b.push(text(`» ${l.note}`, { indent: 28 }));
   }
   b.push(rule());
@@ -154,12 +181,25 @@ export function kitchenTickets(order, categories = [], { size = 'large' } = {}) 
     b.push(rule());
     lines.forEach((l, i) => {
       if (i) b.push(rule({ dashed: true }));
+      const extraLine = (e, indent = 28) => text(extraLabel(e), { size: z.sub, indent, bold: isWithout(e) });
       if (l.halves?.length) {
+        // halb/halb: jede Hälfte mit schwarzem Kopf, ihre "ohne" direkt darunter; Extras für die ganze Pizza getrennt
+        const { perHalf, rest } = splitHalfExtras(l);
         b.push(text(`${l.qty}x HALB/HALB ${l.variant ?? ''}`.trim(), { bold: true, size: z.item }));
-        for (const h of halfLines(l)) b.push(text(h, { bold: true, size: z.sub, indent: 28 }));
-      } else b.push(text(`${l.qty}x ${lineTitle(l)}`, { bold: true, size: z.item }));
-      for (const e of l.extras ?? []) b.push(text(extraLabel(e), { size: z.sub, indent: 28, bold: isWithout(e) }));
-      if (l.note) b.push(text(`» ${l.note}`, { size: z.sub, bold: true, indent: 28 }));
+        l.halves.forEach((h, k) => {
+          b.push(space(6), box(halfTitle(h), { size: z.sub, align: 'left' }));
+          for (const e of perHalf[k]) b.push(extraLine(e, 40));
+        });
+        if (rest.length) {
+          b.push(space(6), text('Ganze Pizza:', { size: z.sub, bold: true }));
+          for (const e of rest) b.push(extraLine(e, 40));
+        }
+        if (l.note) b.push(text(`» ${l.note}`, { size: z.sub, bold: true }));
+      } else {
+        b.push(text(`${l.qty}x ${lineTitle(l)}`, { bold: true, size: z.item }));
+        for (const e of l.extras ?? []) b.push(extraLine(e));
+        if (l.note) b.push(text(`» ${l.note}`, { size: z.sub, bold: true, indent: 28 }));
+      }
     });
     b.push(rule());
     b.push(text(`${count(lines)} Artikel`, { align: 'center', size: z.count }));
@@ -185,7 +225,12 @@ export function sampleOrder() {
     note: 'klingeln bei Hinterhaus',
     lines: [
       { nr: '220', name: 'Pizza Margherita', variant: '40cm', qty: 2, station: 'pizza', extras: [{ name: 'Käserand', price: 250 }], note: 'gut durch' },
-      { nr: '', name: 'Pizza halb/halb', variant: '30cm', qty: 1, station: 'pizza', extras: [],
+      { nr: '', name: 'Pizza halb/halb', variant: '30cm', qty: 1, station: 'pizza', note: '',
+        extras: [
+          { name: 'Zwiebeln', price: 0, group: 'Ohne ½ 223', prefix: '½ 223 ohne' },
+          { name: 'Champignons', price: 0, group: 'Ohne ½ 222', prefix: '½ 222 ohne' },
+          { name: 'Käserand', price: 250 },
+        ],
         halves: [{ nr: '223', name: 'Pizza Salami' }, { nr: '222', name: 'Pizza Funghi' }] },
       { nr: '101', name: 'Cheesehamburger', variant: '', qty: 1, station: 'kitchen', note: '',
         extras: [{ name: 'Pommes', price: 0, group: 'Pommes', prefix: 'mit' }, { name: 'Zwiebeln', price: 0, group: 'Ohne', prefix: 'ohne' }] },

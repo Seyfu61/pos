@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { buildRequest, bytesToBase64, drawerRequest, endpointUrl, envelope, packMono, parseResponse, paperNearEnd, statusMessages } from '../js/print/webprnt.js';
-import { KITCHEN_SIZES, customerReceipt, dayReport, kitchenTickets, lineTitle, mapsUrl, sampleOrder, testPage } from '../js/print/receipt.js';
+import { KITCHEN_SIZES, splitHalfExtras, customerReceipt, dayReport, kitchenTickets, lineTitle, mapsUrl, sampleOrder, testPage } from '../js/print/receipt.js';
 import { monoToPng, parseJob } from '../tools/mock-printer.mjs';
 import { mergeSettings } from '../js/data/defaults.js';
-import { categoryStation, daySummary, lineStation } from '../js/lib/order.js';
+import { categoryStation, daySummary, extraLabel, lineStation } from '../js/lib/order.js';
 
 const px = (black) => (black ? [0, 0, 0, 255] : [255, 255, 255, 255]);
 
@@ -206,26 +206,58 @@ test('Vorbestellung: Uhrzeit groß auf Küchenbons und auf dem Kundenbon', () =>
   assert.ok(!texts(customerReceipt(order, mergeSettings())).some((x) => / um \d/.test(x)));
 });
 
-test('Halb/halb auf Küchen- und Kundenbon', () => {
+test('Halb/halb auf Küchen- und Kundenbon: je Hälfte gegliedert', () => {
   const half = {
-    nr: '', name: 'Pizza halb/halb', variant: '40cm', unitPrice: 1990, qty: 1, tax: 7, station: 'pizza', note: '',
+    nr: '', name: 'Pizza halb/halb', variant: '40cm', unitPrice: 1990, qty: 1, tax: 7, station: 'pizza', note: 'gut durch',
     halves: [{ productId: 1, nr: '223', name: 'Pizza Salami' }, { productId: 2, nr: '222', name: 'Pizza Funghi' }],
-    extras: [{ name: 'Käserand', price: 250 }],
+    extras: [
+      { name: 'Zwiebeln', price: 0, group: 'Ohne ½ 223', prefix: '½ 223 ohne' },
+      { name: 'Champignons', price: 0, group: 'Ohne ½ 222', prefix: '½ 222 ohne' },
+      { name: 'Tomatensauce', price: 0, group: 'Ohne ½ 222', prefix: '½ 222 ohne' },
+      { name: 'Käserand', price: 250 },
+      { name: 'Knoblauch', price: 0 },
+    ],
   };
   assert.equal(lineTitle(half), '½ 223 Pizza Salami + ½ 222 Pizza Funghi 40cm');
+  const { perHalf, rest } = splitHalfExtras(half);
+  assert.deepEqual(perHalf.map((list) => list.map(extraLabel)), [['ohne Zwiebeln'], ['ohne Champignons', 'ohne Tomatensauce']]);
+  assert.deepEqual(rest.map(extraLabel), ['+ Käserand', '+ Knoblauch']);
+
   const o = { ...order, lines: [half, order.lines[1]] };
   const [pizza, kitchen] = kitchenTickets(o);
-  const p = texts(pizza);
-  assert.ok(p.includes('1x HALB/HALB 40cm') && p.includes('½ 223 Pizza Salami') && p.includes('½ 222 Pizza Funghi') && p.includes('+ Käserand'));
-  assert.equal(pizza.find((b) => b.text === '½ 222 Pizza Funghi').size, 'lx');
-  const withOhne = { ...half, extras: [...half.extras, { name: 'Champignons', price: 0, group: 'Ohne ½ 222', prefix: '½ 222 ohne' }] };
-  const t2 = kitchenTickets({ ...o, lines: [withOhne] })[0];
-  assert.equal(t2.find((b) => b.text === '½ 222 ohne Champignons')?.bold, true, '"ohne" einer Hälfte fett');
-  const c2 = customerReceipt({ ...o, lines: [withOhne] }, mergeSettings()).filter((b) => b.t === 'row');
-  assert.equal(c2.find((b) => b.left === '½ 222 ohne Champignons')?.right, '');
+  // Reihenfolge auf dem Küchenbon: Kopf, Hälfte 1 (schwarz) + ihre "ohne", Hälfte 2 + ihre "ohne", ganze Pizza, Notiz
+  const seq = pizza.filter((b) => b.text).map((b) => (b.t === 'box' ? `[${b.text}]` : b.text));
+  const from = seq.indexOf('1x HALB/HALB 40cm');
+  assert.deepEqual(seq.slice(from, from + 10), [
+    '1x HALB/HALB 40cm',
+    '[½ 223 Pizza Salami]',
+    'ohne Zwiebeln',
+    '[½ 222 Pizza Funghi]',
+    'ohne Champignons',
+    'ohne Tomatensauce',
+    'Ganze Pizza:',
+    '+ Käserand',
+    '+ Knoblauch',
+    '» gut durch',
+  ]);
+  const block = (t) => pizza.find((b) => b.text === t);
+  assert.deepEqual([block('[½ 223 Pizza Salami]'.slice(1, -1)).t, block('½ 223 Pizza Salami').align], ['box', 'left']);
+  assert.equal(block('ohne Champignons').bold, true, '"ohne" fett');
+  assert.equal(block('+ Käserand').bold, false);
   assert.ok(texts(kitchen).includes('1x ½ 223 Pizza Salami + ½ 222 Pizza Funghi 40cm'), 'andere Seite: einzeilig');
-  const c = texts(customerReceipt(o, mergeSettings()));
-  assert.ok(c.includes('1x Pizza halb/halb 40cm') && c.includes('19,90') && c.includes('½ 223 Pizza Salami') && c.includes('½ 222 Pizza Funghi'));
+  // ohne Extras für die ganze Pizza keine Zeile "Ganze Pizza:"
+  const noRest = kitchenTickets({ ...o, lines: [{ ...half, extras: half.extras.slice(0, 1) }] })[0];
+  assert.ok(!texts(noRest).includes('Ganze Pizza:'));
+
+  // Kundenbon: Hälfte, darunter ihre "ohne" (ohne Betrag), danach Extras mit Preis
+  const rows = customerReceipt(o, mergeSettings()).filter((b) => b.t === 'row' || b.t === 'text');
+  const c = rows.map((b) => b.text ?? b.left);
+  const start = c.indexOf('1x Pizza halb/halb 40cm');
+  assert.deepEqual(c.slice(start, start + 8), ['1x Pizza halb/halb 40cm', '½ 223 Pizza Salami', 'ohne Zwiebeln', '½ 222 Pizza Funghi', 'ohne Champignons', 'ohne Tomatensauce', '+ Käserand', '+ Knoblauch']);
+  assert.equal(rows[start].right, '19,90');
+  assert.equal(rows[start + 2].right, '');
+  assert.equal(rows[start + 6].right, '2,50');
+  assert.equal(rows[start + 2].indent, 56, '"ohne" eingerückt unter der Hälfte');
 });
 
 test('Küchenbons: Schriftgröße einstellbar, Standard "Groß"', () => {
