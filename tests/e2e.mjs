@@ -159,7 +159,8 @@ try {
   await page.locator('.extra', { hasText: 'Zwiebeln' }).click();
   await page.getByPlaceholder('z. B. gut durch').fill('gut durchgebacken');
   await shot('artikel-dialog');
-  assert.match(await page.locator('.modal-foot .btn.primary').innerText(), /22,40/); // 17,40 + 2,50 + 2,50
+  assert.match(await page.locator('.extra', { hasText: 'Käserand' }).innerText(), /\+5,00/, 'Käserand beim 40er 5,00');
+  assert.match(await page.locator('.modal-foot .btn.primary').innerText(), /24,90/); // 17,40 + 5,00 + 2,50
   await page.locator('.modal-foot .btn.primary').click();
 
   await page.locator('.cat', { hasText: 'XXL Burger' }).click();
@@ -197,10 +198,10 @@ try {
   assert.deepEqual(await page.locator('.fee .chip').allInnerTexts(), ['1,80', '2,50', '3,50']);
   await page.getByLabel('Lieferkosten frei eingeben').fill('4');
   await page.getByLabel('Lieferkosten frei eingeben').blur();
-  assert.match(await page.locator('.total-row.grand').innerText(), /55,45/); // freier Betrag 4,00
+  assert.match(await page.locator('.total-row.grand').innerText(), /57,95/); // freier Betrag 4,00
   await page.locator('.fee .chip', { hasText: '2,50' }).click();
   await page.getByPlaceholder('Notiz zur Bestellung').fill('19:30 Uhr');
-  assert.match(await page.locator('.total-row.grand').innerText(), /53,95/); // 22,40 + 2×12,90 + 3,25 + 2,50
+  assert.match(await page.locator('.total-row.grand').innerText(), /56,45/); // 24,90 + 2×12,90 + 3,25 + 2,50
   await shot('kasse-bestellung');
 
   // Abschließen ohne Zwischenfenster: bar, Bons nach den Druckereinstellungen
@@ -254,7 +255,7 @@ try {
   // --- Bestellübersicht, Nachdruck, Storno ------------------------------------------------------
   await nav('Bestellungen');
   await page.locator('.order-row').first().waitFor();
-  assert.match(await page.locator('.summary .stat').innerText(), /53,95/);
+  assert.match(await page.locator('.summary .stat').innerText(), /56,45/);
   await shot('bestellungen');
   await page.locator('.order-row').first().click();
   await page.locator('.receipt-preview canvas').waitFor();
@@ -419,20 +420,24 @@ try {
   assert.deepEqual(await ohneGroups.nth(1).locator('.extra').allInnerTexts(), ['ohne Tomatensauce', 'ohne Käse', 'ohne Champignons']);
   await ohneGroups.nth(1).locator('.extra', { hasText: 'ohne Champignons' }).click();
   assert.match(await page.locator('.half-summary').innerText(), /½ 223 Pizza Salami[\s\S]*½ 222 Pizza Funghi[\s\S]*= 19,90 €[\s\S]*teurere Hälfte/);
+  // Käserand gibt es nicht beim 40x60-Blech
+  await page.locator('.variant', { hasText: '40x60cm' }).click();
+  assert.equal(await page.locator('.extra', { hasText: 'Käserand' }).count(), 0, 'kein Käserand bei 40x60');
+  await page.locator('.variant', { hasText: /^40cm/ }).click();
   await page.locator('.extra', { hasText: 'Käserand' }).click();
   assert.match(await page.locator('.extra', { hasText: 'Knoblauch' }).innerText(), /gratis/);
   await page.locator('.extra', { hasText: 'Knoblauch' }).click();
   await shot('halb-halb');
-  assert.match(await page.locator('.modal-foot .btn.primary').innerText(), /22,40/); // 19,90 + 2,50
+  assert.match(await page.locator('.modal-foot .btn.primary').innerText(), /24,90/); // 19,90 + 5,00 (Käserand 40cm)
   await page.locator('.modal-foot .btn.primary').click();
   const halfLine = page.locator('.line', { hasText: 'halb/halb' });
-  assert.match(await halfLine.innerText(), /Pizza halb\/halb[\s\S]*40cm[\s\S]*½ 223 Pizza Salami \+ ½ 222 Pizza Funghi[\s\S]*½ 222 ohne Champignons[\s\S]*Käserand[\s\S]*22,40/);
+  assert.match(await halfLine.innerText(), /Pizza halb\/halb[\s\S]*40cm[\s\S]*½ 223 Pizza Salami \+ ½ 222 Pizza Funghi[\s\S]*½ 222 ohne Champignons[\s\S]*Käserand[\s\S]*24,90/);
   // Bearbeiten zeigt halb/halb wieder; Halbieren aufheben -> normale Salami
   await halfLine.locator('.line-main').click();
   assert.equal(await page.locator('.half-opt.on').innerText().then((t) => /Pizza Funghi/.test(t)), true);
   await page.getByRole('button', { name: '½ Pizza halbieren' }).click();
   await page.locator('.modal-foot .btn.primary').click();
-  assert.match(await page.locator('.ticket-lines .line').innerText(), /223[\s\S]*Pizza Salami[\s\S]*40cm[\s\S]*22,40/);
+  assert.match(await page.locator('.ticket-lines .line').innerText(), /223[\s\S]*Pizza Salami[\s\S]*40cm[\s\S]*24,90/);
   assert.equal(await page.locator('.line', { hasText: 'halb/halb' }).count(), 0);
   await page.locator('.ticket-lines .line .qty-btn').first().click();
   assert.equal(await page.locator('.line').count(), 0);

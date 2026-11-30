@@ -89,6 +89,10 @@ function buildOptions(cat, item) {
   return rule ? rule.build(item).filter((g) => g.choices.length > (g.type === 'one' ? 1 : 0)) : [];
 }
 
+// Preise, die in der Kasse anders gelten als bei bringstar (Kategorie + Name).
+// Fehlt eine Größe, wird das Extra für diese Größe nicht angeboten (Käserand nicht bei 40x60).
+const PRICE_OVERRIDES = [{ cat: /^extras \(pizza\)$/i, name: 'Käserand', v: [['30cm', 250], ['40cm', 500]] }];
+
 // Artikel von bringstar, die in der Kasse nicht vorkommen sollen (Name, exakt).
 // Kategorien, die dadurch leer werden, entfallen ebenfalls.
 const EXCLUDED_PRODUCTS = [
@@ -228,6 +232,11 @@ export function parseMenu(html) {
     const rule = !cat.isExtras && EXTRAS_RULES.find((r) => r.for.test(cat.name));
     const extras = rule && categories.find((c) => rule.extras.test(c.name));
     cat.extras = extras ? extras.id : null;
+  }
+  for (const o of PRICE_OVERRIDES) {
+    const item = categories.find((c) => o.cat.test(c.name))?.items.find((i) => i.name === o.name);
+    if (item) item.v = o.v.map((x) => [...x]);
+    else problems.push(`Preisänderung für "${o.name}": Artikel nicht gefunden`);
   }
   for (const p of LOCAL_PRODUCTS) {
     const cat = categories.find((c) => p.cat.test(c.name));

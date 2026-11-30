@@ -68,9 +68,11 @@ function LineEditor({ product, line, onClose }) {
   const [chosen, setChosen] = useState(() => new Set((line?.extras ?? []).filter((e) => !e.group).map((e) => e.name)));
 
   const priceOf = (extra) => (product ? extraPrice(extra, product, variant) : extra.v[0][1]);
+  // Extras, die es in der gewählten Größe gibt (Käserand z. B. nicht bei 40x60)
+  const availableExtras = extrasList.filter((e) => priceOf(e) != null);
   const extras = [
     ...selectionEntries(opts, sel),
-    ...extrasList.filter((e) => chosen.has(e.name)).map((e) => ({ id: e.id, name: e.name, price: priceOf(e) })),
+    ...availableExtras.filter((e) => chosen.has(e.name)).map((e) => ({ id: e.id, name: e.name, price: priceOf(e) })),
     // Angaben, die es in der Speisekarte nicht mehr gibt, bleiben an der Position erhalten
     // (nicht aber "Ohne" einer Hälfte, wenn nicht mehr halbiert wird).
     ...(line?.extras ?? []).filter((e) =>
@@ -192,10 +194,10 @@ function LineEditor({ product, line, onClose }) {
             })}
           </div>`,
     )}
-    ${extrasList.length > 0 &&
+    ${availableExtras.length > 0 &&
     html`<h3 class="section-title">Extras</h3>
       <div class="extras">
-        ${extrasList.map(
+        ${availableExtras.map(
           (e) =>
             html`<button class="extra ${chosen.has(e.name) ? 'on' : ''}" onClick=${() => toggle(e.name)}>
               <span>${e.name}</span><span class="extra-price">${priceOf(e) ? `+${eur(priceOf(e), { symbol: false })}` : 'gratis'}</span>

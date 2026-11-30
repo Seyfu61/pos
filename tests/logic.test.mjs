@@ -266,6 +266,19 @@ test('Von Hand geänderte Speisekarte bekommt die neuen Auswahlmöglichkeiten, e
   const rustica = n8.products.find((p) => p.nr === '226');
   assert.deepEqual([rustica.v[0][1], rustica.opts[0].choices.map((c) => c[0])], [1199, ['Tomatensauce', 'Käse', 'Salami', 'Champignons']]);
 
+  // Stand nach Stufe 8: Käserand bekommt die neuen Größenpreise, auch wenn er von Hand geändert war
+  const v8b = JSON.parse(JSON.stringify(seed));
+  v8b.schema = 8;
+  v8b.edited = true;
+  v8b.products.find((p) => p.id === 12927).v = [['', 300]];
+  v8b.products.find((p) => p.nr === '220').v[0][1] = 990;
+  const n9 = migrateMenu(v8b, seed);
+  assert.deepEqual(n9.products.find((p) => p.id === 12927).v, [['30cm', 250], ['40cm', 500]]);
+  assert.equal(n9.products.find((p) => p.nr === '220').v[0][1], 990, 'andere eigene Preise bleiben');
+  // nach Stufe 9 von Hand geändert -> bleibt
+  const v9 = { ...n9, products: n9.products.map((p) => (p.id === 12927 ? { ...p, v: [['30cm', 300], ['40cm', 600]] } : p)) };
+  assert.equal(migrateMenu(v9, seed), v9);
+
   // Stand nach Stufe 4: Joghurtdressing (bringstar) unter "Pizzabrötchen Extra" wird entfernt, die leere Kategorie entfällt
   const v4 = JSON.parse(JSON.stringify(seed));
   v4.schema = 4;
@@ -445,7 +458,14 @@ test('Extras richten sich nach der Größe', () => {
   assert.equal(extraPrice(extra('Zwiebeln'), pizza, 0), 150);
   assert.equal(extraPrice(extra('Zwiebeln'), pizza, 1), 250);
   assert.equal(extraPrice(extra('Gyros'), pizza, 2), 500);
-  assert.equal(extraPrice(extra('Käserand'), pizza, 2), 250, 'Einheitspreis');
+  // Käserand: 30cm 2,50, 40cm 5,00, bei 40x60 nicht erhältlich
+  assert.equal(extraPrice(extra('Käserand'), pizza, 0), 250);
+  assert.equal(extraPrice(extra('Käserand'), pizza, 1), 500);
+  assert.equal(extraPrice(extra('Käserand'), pizza, 2), null, 'nicht bei 40x60');
+  assert.equal(extraPrice(extra('Käserand'), calzone, 0), 250, 'Calzone (30cm)');
+  assert.equal(extraPrice(extra('Käserand'), PRODUCTS.find((p) => p.nr === '280'), 0), 250, 'Pizzabrötchen');
+  assert.equal(extraPrice(extra('Käserand'), { v: [['', 1300]] }, 0), 250, 'eigene Pizza ohne Größenangabe');
+  assert.equal(extraPrice({ v: [['', 300]] }, pizza, 2), 300, 'Einheitspreis gilt für alle Größen');
   assert.equal(extraPrice(extra('Artischocken'), pizza, 1), 250);
   assert.equal(extraPrice(extra('Thunfisch'), calzone, 0), 200, 'Calzone = 30cm');
   // Pizzabrötchen (8 Stück) und Pizzabrot (mit/ohne Knoblauch): Preis der kleinsten Pizza-Größe

@@ -1,6 +1,6 @@
 // Automatisch erzeugt von tools/fetch-menu.mjs – nicht von Hand bearbeiten.
 // Quelle: https://bringstar.jetzt/rosdorf/pizza-haus-mehr-obernjesa/lieferservice
-export const MENU_SOURCE = {"url":"https://bringstar.jetzt/rosdorf/pizza-haus-mehr-obernjesa/lieferservice","fetchedAt":"2026-11-29","rev":"rb9n6z"};
+export const MENU_SOURCE = {"url":"https://bringstar.jetzt/rosdorf/pizza-haus-mehr-obernjesa/lieferservice","fetchedAt":"2026-11-30","rev":"xqssgv"};
 
 // tax: MwSt.-Satz in %, extras: Kategorie mit den passenden Extras, isExtras: reine Extras-Kategorie,
 // station: auf welchem Küchenbon die Artikel stehen (pizza | kitchen | none = auf keinem)
@@ -63,7 +63,7 @@ export const PRODUCTS = [
   {"id":13415,"cat":259,"nr":"257","name":"Pizza Lachs","desc":"Spinat, Räucherlachs, Parmesan, gekochtes Ei","v":[["30cm",1370],["40cm",2730],["40x60cm",3740]],"opts":[{"name":"Ohne","type":"many","prefix":"ohne","choices":[["Spinat",0],["Räucherlachs",0],["Parmesan",0],["Ei",0]]}]},
   {"id":13416,"cat":259,"nr":"258","name":"Pizza De Luxe","desc":"Räucherlachs, Kapern, Mozzarella, Rucola, Olivenöl","v":[["30cm",1400],["40cm",2780],["40x60cm",3750]],"opts":[{"name":"Ohne","type":"many","prefix":"ohne","choices":[["Räucherlachs",0],["Kapern",0],["Mozzarella",0],["Rucola",0],["Olivenöl",0]]}]},
   {"id":13788,"cat":259,"nr":"259","name":"Thunfisch Spezial","desc":"Thunfisch, Zwiebeln, Spinat, Jalapeños","v":[["30cm",1250],["40cm",2350],["40x60cm",3490]],"opts":[{"name":"Ohne","type":"many","prefix":"ohne","choices":[["Thunfisch",0],["Zwiebeln",0],["Spinat",0],["Jalapeños",0]]}]},
-  {"id":12927,"cat":269,"nr":"","name":"Käserand","desc":"","v":[["",250]]},
+  {"id":12927,"cat":269,"nr":"","name":"Käserand","desc":"","v":[["30cm",250],["40cm",500]]},
   {"id":13334,"cat":269,"nr":"","name":"frische Tomaten","desc":"","v":[["30cm",150],["40cm",250],["40x60cm",350]]},
   {"id":13335,"cat":269,"nr":"","name":"Zwiebeln","desc":"","v":[["30cm",150],["40cm",250],["40x60cm",350]]},
   {"id":13336,"cat":269,"nr":"","name":"Sardellen","desc":"","v":[["30cm",150],["40cm",250],["40x60cm",350]]},

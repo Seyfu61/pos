@@ -83,15 +83,18 @@ export const PAYMENTS = {
 
 /**
  * Preis eines Extras passend zur gewählten Größe des Hauptartikels.
- * Erst über die gleiche Bezeichnung ("40cm"), sonst über die gleiche Position,
- * sonst der erste Preis.
+ * Erst über die gleiche Bezeichnung ("40cm"), sonst über die gleiche Position, sonst der erste Preis.
+ * null = für diese Größe nicht erhältlich: Das Extra hat Preise für dieselben Größen wie der Artikel,
+ * aber nicht für die gewählte (z. B. Käserand nur 30cm/40cm).
  */
 export function extraPrice(extra, product, variantIndex) {
   const ev = extra.v;
-  if (ev.length === 1) return ev[0][1];
+  if (ev.length === 1 && !ev[0][0]) return ev[0][1];
   const label = product?.v?.[variantIndex]?.[0];
   const byLabel = ev.find(([l]) => l && l === label);
   if (byLabel) return byLabel[1];
+  // Gleiche Größen wie der Artikel, aber die gewählte fehlt -> für diese Größe nicht erhältlich (Käserand bei 40x60).
+  if (product?.v?.some(([l]) => l && ev.some(([el]) => el === l))) return null;
   if (product && product.v.length === ev.length && ev[variantIndex]) return ev[variantIndex][1];
   return ev[0][1];
 }

@@ -63,8 +63,11 @@ export function setView(view) {
 // 4: Joghurt klein · 5: Joghurtdressing unter "Pizzabrötchen Extra" entfernt
 // 6: Allergen-Kürzel entfernt, Pizzabrötchen mit den Pizza-Extras
 // 7: Saucen (BBQ, Süß-sauer, Ketchup, Mayo) unter Beilagen, Knoblauch bei den Pizza-Extras
-// 8: "Ohne"-Auswahl bei Pizza und Calzone
-export const MENU_SCHEMA = 8;
+// 8: "Ohne"-Auswahl bei Pizza und Calzone · 9: Käserand 30cm 2,50 / 40cm 5,00, nicht bei 40x60
+export const MENU_SCHEMA = 9;
+
+// Preise, die ab einer Stufe neu gelten (ID -> Stufe); werden aus der mitgelieferten Karte übernommen.
+const PRICE_SINCE = { 12927: 9 };
 
 // Artikel von bringstar, die ab einer Stufe entfernt wurden (ID -> Stufe).
 const REMOVED_SINCE = { 12450: 5 };
@@ -96,6 +99,10 @@ export function migrateMenu(menu, seed = seedMenu()) {
   // Auswahlgruppen nur bei Artikeln ergänzen, die noch keine haben – nichts Vorhandenes wird überschrieben.
   const products = menu.products.map((p) => (p.opts || !seedById.get(p.id)?.opts ? p : { ...p, opts: clone(seedById.get(p.id).opts) }));
   let categories = menu.categories;
+  for (let i = 0; i < products.length; i++) {
+    const sp = seedById.get(products[i].id);
+    if (sp && (PRICE_SINCE[products[i].id] ?? 0) > from) products[i] = { ...products[i], v: clone(sp.v) };
+  }
   // Neue eigene Artikel kommen dazu, sofern ihre Kategorie noch existiert. Was es schon in einer früheren Stufe gab
   // und jetzt fehlt, wurde bewusst gelöscht und kommt nicht zurück.
   const known = new Set(menu.products.map((p) => p.id));
