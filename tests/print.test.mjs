@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { buildRequest, bytesToBase64, drawerRequest, endpointUrl, envelope, packMono, parseResponse, paperNearEnd, statusMessages } from '../js/print/webprnt.js';
-import { KITCHEN_SIZES, splitHalfExtras, customerReceipt, dayReport, kitchenTickets, lineTitle, mapsUrl, sampleOrder, testPage } from '../js/print/receipt.js';
+import { KITCHEN_SIZES, printName, splitHalfExtras, customerReceipt, dayReport, kitchenTickets, lineTitle, mapsUrl, sampleOrder, testPage } from '../js/print/receipt.js';
 import { monoToPng, parseJob } from '../tools/mock-printer.mjs';
 import { mergeSettings } from '../js/data/defaults.js';
 import { categoryStation, daySummary, extraLabel, lineStation } from '../js/lib/order.js';
@@ -160,7 +160,7 @@ test('Küchenbons: Pizzaseite und Küchenseite getrennt, mit Hinweis auf die and
     lines: [
       ...order.lines,
       {
-        nr: '340', name: 'Gyros (2)', variant: '', unitPrice: 1390, qty: 1, tax: 7, station: 'kitchen', note: '',
+        nr: '340', name: 'Gyros', variant: '', unitPrice: 1390, qty: 1, tax: 7, station: 'kitchen', note: '',
         extras: [
           { name: 'Twister Pommes', price: 150, group: 'Pommes', prefix: 'mit' },
           { name: 'Zwiebeln', price: 0, group: 'Ohne', prefix: 'ohne' },
@@ -172,10 +172,10 @@ test('Küchenbons: Pizzaseite und Küchenseite getrennt, mit Hinweis auf die and
   assert.equal(tickets.length, 2);
   const [pizza, kitchen] = tickets.map(texts);
 
-  for (const expected of ['PIZZA  #7', 'LIEFERUNG', 'Jürgen Müller · Rosdorf', '» 19:30 Uhr', '2x 220 Pizza Margherita 40cm', '+ Käserand', '» ohne Zwiebeln', '2 Artikel', 'Außerdem bei KÜCHE:', '1x 101 Cheesehamburger', '1x 340 Gyros (2)']) {
+  for (const expected of ['PIZZA  #7', 'LIEFERUNG', 'Jürgen Müller · Rosdorf', '» 19:30 Uhr', '2x 220 Pizza Margherita 40cm', '+ Käserand', '» ohne Zwiebeln', '2 Artikel', 'Außerdem bei KÜCHE:', '1x 101 Cheesehamburger', '1x 340 Gyros']) {
     assert.ok(pizza.includes(expected), `Pizzaseite, fehlt: ${expected}`);
   }
-  for (const expected of ['KÜCHE  #7', 'LIEFERUNG', '» 19:30 Uhr', '1x 101 Cheesehamburger', '+ Bacon', '1x 340 Gyros (2)', 'mit Twister Pommes', 'ohne Zwiebeln', '2 Artikel', 'Außerdem bei PIZZA:', '2x 220 Pizza Margherita 40cm']) {
+  for (const expected of ['KÜCHE  #7', 'LIEFERUNG', '» 19:30 Uhr', '1x 101 Cheesehamburger', '+ Bacon', '1x 340 Gyros', 'mit Twister Pommes', 'ohne Zwiebeln', '2 Artikel', 'Außerdem bei PIZZA:', '2x 220 Pizza Margherita 40cm']) {
     assert.ok(kitchen.includes(expected), `Küchenseite, fehlt: ${expected}`);
   }
   // Getränke stehen auf keinem Küchenbon
@@ -273,6 +273,42 @@ test('Küchenbons: Schriftgröße einstellbar, Standard "Groß"', () => {
   for (const z of Object.values(KITCHEN_SIZES)) for (const v of Object.values(z)) assert.ok(known.includes(v), v);
   // Beispielbestellung für die Vorschau ergibt Pizza- und Küchenbon
   assert.equal(kitchenTickets(sampleOrder()).length, 2);
+});
+
+test('Bons: Namenszusätze in Klammern entfallen', () => {
+  assert.equal(printName('Pizza Inferno [sehr scharf]'), 'Pizza Inferno');
+  assert.equal(printName('Pizza Jalapeños (scharf)'), 'Pizza Jalapeños');
+  assert.equal(printName('Pizza Salami'), 'Pizza Salami');
+  const inferno = { nr: '238', name: 'Pizza Inferno [sehr scharf]', variant: '30cm', unitPrice: 1180, qty: 1, tax: 7, station: 'pizza', extras: [], note: '' };
+  const half = { ...inferno, nr: '', name: 'Pizza halb/halb', halves: [{ nr: '238', name: 'Pizza Inferno [sehr scharf]' }, { nr: '252', name: 'Pizza Jalapeños (scharf)' }] };
+  const o = { ...order, lines: [inferno, half] };
+  const k = texts(kitchenTickets(o)[0]);
+  assert.ok(k.includes('1x 238 Pizza Inferno 30cm') && k.includes('½ 238 Pizza Inferno') && k.includes('½ 252 Pizza Jalapeños'));
+  assert.ok(!k.some((t) => /scharf/.test(t)));
+  const c = texts(customerReceipt(o, mergeSettings()));
+  assert.ok(c.includes('1x 238 Pizza Inferno 30cm') && !c.some((t) => /scharf/.test(t)));
+});
+
+test('Halb/halb: Extras je Hälfte auf Küchen- und Kundenbon', () => {
+  const half = {
+    nr: '', name: 'Pizza halb/halb', variant: '40cm', unitPrice: 1990, qty: 1, tax: 7, station: 'pizza', note: '',
+    halves: [{ productId: 1, nr: '223', name: 'Pizza Salami' }, { productId: 2, nr: '222', name: 'Pizza Funghi' }],
+    extras: [
+      { name: 'Zwiebeln', price: 0, group: 'Ohne ½ 223', prefix: '½ 223 ohne' },
+      { name: 'Käserand', price: 500 },
+      { name: 'Mais', price: 250, group: 'Extras ½ 223', prefix: '½ 223 +' },
+      { name: 'Thunfisch', price: 300, group: 'Extras ½ 222', prefix: '½ 222 +' },
+    ],
+  };
+  const { perHalf, rest } = splitHalfExtras(half);
+  assert.deepEqual(perHalf.map((l) => l.map(extraLabel)), [['ohne Zwiebeln', '+ Mais'], ['+ Thunfisch']]);
+  assert.deepEqual(rest.map(extraLabel), ['+ Käserand']);
+  const seq = kitchenTickets({ ...order, lines: [half] })[0].filter((b) => b.text).map((b) => (b.t === 'box' ? `[${b.text}]` : b.text));
+  const from = seq.indexOf('1x HALB/HALB 40cm');
+  assert.deepEqual(seq.slice(from, from + 8), ['1x HALB/HALB 40cm', '[½ 223 Pizza Salami]', 'ohne Zwiebeln', '+ Mais', '[½ 222 Pizza Funghi]', '+ Thunfisch', 'Ganze Pizza:', '+ Käserand']);
+  const rows = customerReceipt({ ...order, lines: [half] }, mergeSettings()).filter((b) => b.t === 'row');
+  assert.equal(rows.find((b) => b.left === '+ Mais')?.right, '2,50');
+  assert.equal(rows.find((b) => b.left === '+ Thunfisch')?.indent, 56, 'unter der Hälfte eingerückt');
 });
 
 test('Küchenbons: nur Getränke -> kein Küchenbon', () => {

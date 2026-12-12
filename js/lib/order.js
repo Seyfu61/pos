@@ -343,3 +343,17 @@ export function editorOpts(product, half = null) {
       .map((g) => ({ ...g, name: `${g.name} ½ ${tag(p)}`, prefix: `½ ${tag(p)} ${g.prefix ?? ''}`.trim(), label: `½ ${[p.nr, p.name].filter(Boolean).join(' ')}` }));
   return [...opts.filter((g) => g.type !== 'many'), ...forHalf(product), ...forHalf(half)];
 }
+
+/** Kürzel einer Pizzahälfte auf dem Bon: "½ 223" (ohne Nummer: "½ Pizza Salami"). */
+export const halfTag = (p) => `½ ${p?.nr || p?.name || ''}`;
+
+export const HALF_EXTRA_PRICE_MODES = {
+  full: 'voller Preis',
+  half: 'halber Preis',
+};
+
+/** Extra für eine Pizzahälfte: Preis je nach Einstellung voll oder halb; auf dem Bon unter der Hälfte. */
+export function halfExtraEntry(extra, price, piece, mode = 'full') {
+  const tag = halfTag(piece);
+  return { id: extra.id, name: extra.name, price: mode === 'half' ? Math.round(price / 2) : price, group: `Extras ${tag}`, prefix: `${tag} +` };
+}

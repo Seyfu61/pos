@@ -3,7 +3,7 @@
 import { html, useEffect, useMemo, useRef, useState, Icon, Modal, MoneyInput, Segmented, Stepper, useAppState } from '../lib/ui.js';
 import * as store from '../lib/store.js';
 import { compareNr, eur, fold, uid } from '../lib/util.js';
-import { ORDER_TYPES, HALF_PRICE_MODES, checkoutProblems, editorOpts, canHalve, halfPrice, priceForSize, timeToday, entriesToSelection, extraLabel, extraPrice, lineTotal, missingSelection, selectionEntries } from '../lib/order.js';
+import { ORDER_TYPES, HALF_PRICE_MODES, checkoutProblems, editorOpts, halfExtraEntry, halfTag, canHalve, halfPrice, priceForSize, timeToday, entriesToSelection, extraLabel, extraPrice, lineTotal, missingSelection, selectionEntries } from '../lib/order.js';
 import { customerReceipt, halfLines, kitchenTickets } from '../print/receipt.js';
 import { printReceipts } from '../print/index.js';
 import { CustomerPicker } from './customers.js';
@@ -66,13 +66,25 @@ function LineEditor({ product, line, onClose }) {
   const [sel, setSel] = useState(() => entriesToSelection(opts, line?.extras ?? []));
   // Gewählte Extras als Namen – der Preis richtet sich nach der aktuellen Größe.
   const [chosen, setChosen] = useState(() => new Set((line?.extras ?? []).filter((e) => !e.group).map((e) => e.name)));
+  // Halb/halb: Extras je Hälfte, und für welchen Teil gerade gewählt wird ('whole' | 0 | 1)
+  const [chosenHalf, setChosenHalf] = useState(() =>
+    [0, 1].map((k) => {
+      const h = line?.halves?.[k];
+      return new Set(h ? (line.extras ?? []).filter((e) => e.group === `Extras ${halfTag(h)}`).map((e) => e.name) : []);
+    }),
+  );
+  const [extraTarget, setExtraTarget] = useState('whole');
 
   const priceOf = (extra) => (product ? extraPrice(extra, product, variant) : extra.v[0][1]);
   // Extras, die es in der gewählten Größe gibt (Käserand z. B. nicht bei 40x60)
   const availableExtras = extrasList.filter((e) => priceOf(e) != null);
+  const pieces = halving && half ? [product, half] : [];
+  const target = pieces.length ? extraTarget : 'whole';
+  const halfMode = settings.order.halfExtraPrice ?? 'full';
   const extras = [
     ...selectionEntries(opts, sel),
     ...availableExtras.filter((e) => chosen.has(e.name)).map((e) => ({ id: e.id, name: e.name, price: priceOf(e) })),
+    ...pieces.flatMap((p, k) => availableExtras.filter((e) => chosenHalf[k].has(e.name)).map((e) => halfExtraEntry(e, priceOf(e), p, halfMode))),
     // Angaben, die es in der Speisekarte nicht mehr gibt, bleiben an der Position erhalten
     // (nicht aber "Ohne" einer Hälfte, wenn nicht mehr halbiert wird).
     ...(line?.extras ?? []).filter((e) =>
@@ -95,13 +107,22 @@ function LineEditor({ product, line, onClose }) {
     }
     setSel(next);
     setHalving(!halving);
+    setExtraTarget('whole');
   };
 
   const toggle = (name) => {
-    const next = new Set(chosen);
-    next.has(name) ? next.delete(name) : next.add(name);
-    setChosen(next);
+    if (target === 'whole') {
+      const next = new Set(chosen);
+      next.has(name) ? next.delete(name) : next.add(name);
+      return setChosen(next);
+    }
+    const sets = chosenHalf.map((x) => new Set(x));
+    sets[target].has(name) ? sets[target].delete(name) : sets[target].add(name);
+    setChosenHalf(sets);
   };
+  const isChosen = (name) => (target === 'whole' ? chosen : chosenHalf[target]).has(name);
+  const shownPrice = (e) => (target === 'whole' || halfMode !== 'half' ? priceOf(e) : Math.round(priceOf(e) / 2));
+  const pieceLabel = (p) => `½ ${[p.nr, p.name].filter(Boolean).join(' ')}`;
   const choose = (g, i, name) => {
     if (g.type !== 'many') return setSel({ ...sel, [g.name]: i });
     const next = new Set(sel[g.name]);
@@ -196,11 +217,26 @@ function LineEditor({ product, line, onClose }) {
     )}
     ${availableExtras.length > 0 &&
     html`<h3 class="section-title">Extras</h3>
+      ${pieces.length > 0 &&
+      html`<div class="extra-target">
+        <span class="field-label">Für</span>
+        <${Segmented}
+          options=${[{ value: 'whole', label: 'Ganze Pizza' }, ...pieces.map((p, k) => ({ value: k, label: pieceLabel(p) }))]}
+          value=${target}
+          onChange=${setExtraTarget}
+        />
+        <div class="extra-summary muted small">
+          ${[['Ganze Pizza', chosen], ...pieces.map((p, k) => [halfTag(p), chosenHalf[k]])].map(
+            ([label, set]) =>
+              html`<span><strong>${label}:</strong> ${availableExtras.filter((e) => set.has(e.name)).map((e) => e.name).join(', ') || '–'}</span>`,
+          )}
+        </div>
+      </div>`}
       <div class="extras">
         ${availableExtras.map(
           (e) =>
-            html`<button class="extra ${chosen.has(e.name) ? 'on' : ''}" onClick=${() => toggle(e.name)}>
-              <span>${e.name}</span><span class="extra-price">${priceOf(e) ? `+${eur(priceOf(e), { symbol: false })}` : 'gratis'}</span>
+            html`<button class="extra ${isChosen(e.name) ? 'on' : ''}" onClick=${() => toggle(e.name)}>
+              <span>${e.name}</span><span class="extra-price">${shownPrice(e) ? `+${eur(shownPrice(e), { symbol: false })}` : 'gratis'}</span>
             </button>`,
         )}
       </div>`}

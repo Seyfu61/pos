@@ -44,6 +44,7 @@ export const DEFAULT_SETTINGS = {
     prepMinutes: { delivery: 45, pickup: 20 },
     soonMinutes: 10,
     halfPrice: 'max', // Preis bei halb/halb: 'max' = teurere Hälfte, 'avg' = Durchschnitt
+    halfExtraPrice: 'full', // Extra auf nur einer Hälfte: 'full' = voller Preis, 'half' = halber Preis
   },
 };
 

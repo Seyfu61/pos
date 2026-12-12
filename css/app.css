@@ -1004,6 +1004,19 @@ textarea.input {
   text-decoration: line-through;
   text-decoration-thickness: 2px;
 }
+.extra-target {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.extra-target .segmented {
+  overflow-x: auto;
+}
+.extra-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
 .half-box {
   display: flex;
   flex-wrap: wrap;

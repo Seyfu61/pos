@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { compareNr, eur, fold, normPhone, parseEur, stripAllergens } from '../js/lib/util.js';
-import { ORDER_TYPES, editorOpts, isWithout, checkoutProblems, canHalve, halfPrice, priceForSize, fmtMinutes, isOpenOrder, nextStage, orderDue, timeToday, autoDeliveryFee, zoneFee, categoryStation, daySummary, defaultSelection, entriesToSelection, extraLabel, extraPrice, lineTotal, missingSelection, orderTotals, sameLine, selectionEntries } from '../js/lib/order.js';
+import { ORDER_TYPES, halfExtraEntry, halfTag, editorOpts, isWithout, checkoutProblems, canHalve, halfPrice, priceForSize, fmtMinutes, isOpenOrder, nextStage, orderDue, timeToday, autoDeliveryFee, zoneFee, categoryStation, daySummary, defaultSelection, entriesToSelection, extraLabel, extraPrice, lineTotal, missingSelection, orderTotals, sameLine, selectionEntries } from '../js/lib/order.js';
 import { removableIngredients, sauceChoices } from '../tools/fetch-menu.mjs';
 import { MENU_SCHEMA, makeLine, migrateMenu, seedMenu } from '../js/lib/store.js';
 import { CATEGORIES, PRODUCTS } from '../js/data/menu.js';
@@ -432,6 +432,18 @@ test('Halb/halb: jede Hälfte mit eigener "Ohne"-Auswahl', () => {
   // Burger (keine Pizza) mit Pommes-Gruppe: "one"-Gruppen bleiben, "Ohne" je Hälfte
   const burger = PRODUCTS.find((p) => p.nr === '101');
   assert.deepEqual(editorOpts(burger, PRODUCTS.find((p) => p.nr === '100')).map((g) => g.name), ['Pommes', 'Ohne ½ 101', 'Ohne ½ 100']);
+});
+
+test('Halb/halb: Extras für eine Hälfte', () => {
+  const salami = PRODUCTS.find((p) => p.nr === '223');
+  assert.equal(halfTag(salami), '½ 223');
+  assert.equal(halfTag({ nr: '', name: 'Pizza Spezial' }), '½ Pizza Spezial');
+  const mais = { id: 9, name: 'Mais', v: [['30cm', 150], ['40cm', 250], ['40x60cm', 350]] };
+  assert.deepEqual(halfExtraEntry(mais, 250, salami), { id: 9, name: 'Mais', price: 250, group: 'Extras ½ 223', prefix: '½ 223 +' }, 'voller Preis');
+  assert.equal(halfExtraEntry(mais, 250, salami, 'half').price, 125, 'halber Preis');
+  assert.equal(extraLabel(halfExtraEntry(mais, 250, salami)), '½ 223 + Mais');
+  assert.ok(!isWithout(halfExtraEntry(mais, 250, salami)));
+  assert.equal(mergeSettings(undefined).order.halfExtraPrice, 'full');
 });
 
 test('Abschluss: Rückfrage nur, wenn etwas fehlt', () => {

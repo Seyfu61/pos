@@ -427,11 +427,29 @@ try {
   await page.locator('.extra', { hasText: 'Käserand' }).click();
   assert.match(await page.locator('.extra', { hasText: 'Knoblauch' }).innerText(), /gratis/);
   await page.locator('.extra', { hasText: 'Knoblauch' }).click();
-  await shot('halb-halb');
   assert.match(await page.locator('.modal-foot .btn.primary').innerText(), /24,90/); // 19,90 + 5,00 (Käserand 40cm)
+  // Extras je Hälfte: ½ 223 mit Mais, ½ 222 mit Thunfisch (voller Preis)
+  const target = (label) => page.locator('.extra-target .segmented button', { hasText: label }).click();
+  assert.deepEqual(await page.locator('.extra-target .segmented button').allInnerTexts(), ['Ganze Pizza', '½ 223 Pizza Salami', '½ 222 Pizza Funghi']);
+  await target('½ 223');
+  const extrasGrid = page.locator('.extra-target + .extras');
+  assert.equal(await extrasGrid.locator('.extra.on').count(), 0, 'für die Hälfte noch nichts gewählt');
+  await page.locator('.extra', { hasText: 'Mais' }).click();
+  await target('½ 222');
+  await page.locator('.extra', { hasText: 'Thunfisch' }).click();
+  assert.match(await page.locator('.extra-summary').innerText(), /Ganze Pizza: Käserand, Knoblauch[\s\S]*½ 223: Mais[\s\S]*½ 222: Thunfisch/);
+  await target('Ganze Pizza');
+  assert.equal(await extrasGrid.locator('.extra.on', { hasText: 'Käserand' }).count(), 1);
+  await shot('halb-halb');
+  assert.match(await page.locator('.modal-foot .btn.primary').innerText(), /30,40/); // 19,90 + 5,00 + 2,50 + 3,00
   await page.locator('.modal-foot .btn.primary').click();
   const halfLine = page.locator('.line', { hasText: 'halb/halb' });
-  assert.match(await halfLine.innerText(), /Pizza halb\/halb[\s\S]*40cm[\s\S]*½ 223 Pizza Salami \+ ½ 222 Pizza Funghi[\s\S]*½ 222 ohne Champignons[\s\S]*Käserand[\s\S]*24,90/);
+  assert.match(await halfLine.innerText(), /Pizza halb\/halb[\s\S]*40cm[\s\S]*½ 223 Pizza Salami \+ ½ 222 Pizza Funghi[\s\S]*½ 222 ohne Champignons[\s\S]*Käserand[\s\S]*½ 223 \+ Mais[\s\S]*½ 222 \+ Thunfisch[\s\S]*30,40/);
+  // Bearbeiten: Extras je Hälfte sind wieder da
+  await halfLine.locator('.line-main').click();
+  await target('½ 222');
+  assert.equal(await page.locator('.extra-target + .extras .extra.on', { hasText: 'Thunfisch' }).count(), 1);
+  await page.locator('.modal-foot .btn.primary').click();
   // Bearbeiten zeigt halb/halb wieder; Halbieren aufheben -> normale Salami
   await halfLine.locator('.line-main').click();
   assert.equal(await page.locator('.half-opt.on').innerText().then((t) => /Pizza Funghi/.test(t)), true);

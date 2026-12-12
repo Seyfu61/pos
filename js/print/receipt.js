@@ -33,12 +33,15 @@ export function mapsUrl(customer, provider = 'apple') {
   return `https://maps.apple.com/?${new URLSearchParams({ daddr: address, dirflg: 'd' })}`;
 }
 
-const halfTitle = (h) => `½ ${[h.nr, h.name].filter(Boolean).join(' ')}`;
+/** Name für den Bon: Zusätze in Klammern ("[sehr scharf]", "(scharf)") weglassen – sie kosten nur Platz. */
+export const printName = (name) => String(name ?? '').replace(/\s*(\[[^\]]*\]|\([^)]*\))/g, '').trim();
+
+const halfTitle = (h) => `½ ${[h.nr, printName(h.name)].filter(Boolean).join(' ')}`;
 
 /** Einzeilige Bezeichnung einer Position, bei halb/halb: "½ 223 Pizza Salami + ½ 222 Pizza Funghi 40cm". */
 export function lineTitle(line) {
   if (line.halves?.length) return [line.halves.map(halfTitle).join(' + '), line.variant].filter(Boolean).join(' ');
-  return [line.nr, line.name, line.variant].filter(Boolean).join(' ');
+  return [line.nr, printName(line.name), line.variant].filter(Boolean).join(' ');
 }
 
 /** Die beiden Hälften als eigene Zeilen (für Küchen- und Kundenbon). */
@@ -259,7 +262,7 @@ export function dayReport(day, sum, settings) {
   if (sum.products.length) {
     b.push(rule(), text('Verkaufte Artikel', { bold: true }));
     for (const p of sum.products) {
-      b.push(row(`${p.qty}x ${[p.nr, p.name, p.variant].filter(Boolean).join(' ')}`, eur(p.total, { symbol: false }), { size: 's' }));
+      b.push(row(`${p.qty}x ${[p.nr, printName(p.name), p.variant].filter(Boolean).join(' ')}`, eur(p.total, { symbol: false }), { size: 's' }));
     }
   }
   b.push(space(8));

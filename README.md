@@ -14,11 +14,13 @@ Reines HTML/CSS/JavaScript ohne Build-Schritt und ohne Server – alle Daten lie
   wenn Lieferadresse oder Lieferkosten fehlen oder die Vorbestell-Uhrzeit schon vorbei ist.
 - **Extras**: Pizza, Calzone und Pizzabrötchen mit den Pizza-Extras (Pizzabrötchen zum Preis der kleinsten Pizza-Größe),
   Burger und Pasta mit eigenen Extras. Artikel mit Extras öffnen beim Antippen den Auswahl-Dialog.
+- **Kurze Bons**: Namenszusätze in Klammern wie „[sehr scharf]“ werden auf den Bons weggelassen.
 - **Ohne Allergen-Kürzel**: Angaben wie „(2,4,6)“ oder „(a,c)“ werden beim Import der Speisekarte entfernt.
 - **Pizza/Calzone ohne …**: jede Pizza und Calzone hat eine eigene „Ohne“-Auswahl mit ihren Zutaten aus der Speisekarte
   (z. B. Rustica: ohne Tomatensauce / Käse / Salami / Champignons); bei halb/halb für jede Hälfte getrennt.
 - **Pizza halb/halb**: im Pizza-Dialog „½ Pizza halbieren“ und die zweite Hälfte wählen (Suche nach Nr. oder Name).
-  Preis: teurere Hälfte oder Durchschnitt (Einstellungen › Bestellung). Auf dem Küchenbon stehen beide Hälften groß.
+  Extras für die ganze Pizza oder je Hälfte („Für: Ganze Pizza | ½ 223 … | ½ 222 …“); Extras auf einer Hälfte zum vollen oder
+  halben Preis (Einstellung). Preis: teurere Hälfte oder Durchschnitt (Einstellungen › Bestellung). Auf dem Küchenbon stehen beide Hälften groß.
 - **Eingabe**: Such-/Nummernfeld wird nach jedem Artikel geleert; nach jeder Bestellung startet die Kasse wieder bei der
   ersten Kategorie.
 - **Auswahl beim Bestellen**: Burger – Twister Pommes (Standard) oder normale Pommes und jede Zutat abwählbar
