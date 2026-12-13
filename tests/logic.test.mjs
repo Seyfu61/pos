@@ -88,7 +88,13 @@ test('Speisekarte: Tippfehler der Quelle sind korrigiert', () => {
   for (const name of ['Pizza Quattro Stagioni', 'Pizza Mediterrane', 'Spiegelei', 'Röstzwiebeln', 'Chili-Cheeseburger', 'BBQ-Bacon-Cheeseburger', 'Wasser still', 'Gyros mit Zaziki']) {
     assert.ok(names.includes(name), `fehlt: ${name}`);
   }
-  assert.deepEqual(PRODUCTS.find((p) => p.name === 'Wasser still').v, [['0,5 l', 175]]);
+  assert.deepEqual(PRODUCTS.find((p) => p.name === 'Wasser still').v, [['', 175]]);
+  // nur eine Größe -> keine Größenangabe; überflüssige Beschreibungen weg
+  assert.ok(PRODUCTS.every((p) => p.v.length > 1 || !p.v[0][0]), 'keine "8 Stück", "30cm" o. Ä. bei nur einer Größe');
+  assert.deepEqual(PRODUCTS.find((p) => p.nr === '280').v, [['', 650]]);
+  assert.ok(!PRODUCTS.some((p) => /Pfand|wahlweise|auf wunsch/i.test(p.desc)));
+  assert.equal(PRODUCTS.find((p) => p.nr === '202').desc, 'gemischter Salat, Peperoni, Oliven, Hirtenkäse');
+  assert.equal(PRODUCTS.find((p) => p.name === 'Nuggets mit Twister Pommes').opts[0].choices.length, 4, 'Saucen trotzdem da');
   assert.deepEqual(PRODUCTS.find((p) => p.name === 'Artischocken').v.map((v) => v[0]), ['30cm', '40cm', '40x60cm']);
 });
 
@@ -237,7 +243,7 @@ test('Von Hand geänderte Speisekarte bekommt die neuen Auswahlmöglichkeiten, e
   Object.assign(own, { name: 'Pizza Prosciutto (1,7,9)', desc: 'Tomatensauce, Käse (2,4,6), Schinken (1,7,9)', v: [['30cm', 1111]] });
   const n6 = migrateMenu(v5, seed);
   const p221 = n6.products.find((p) => p.nr === '221');
-  assert.deepEqual([p221.name, p221.desc, p221.v], ['Pizza Prosciutto', 'Tomatensauce, Käse, Schinken', [['30cm', 1111]]], 'eigener Preis bleibt');
+  assert.deepEqual([p221.name, p221.desc, p221.v], ['Pizza Prosciutto', 'Tomatensauce, Käse, Schinken', [['', 1111]]], 'eigener Preis bleibt (einzige Größe ohne Angabe)');
   assert.equal(n6.categories.find((c) => c.name === 'Pizzabrötchen').extras, 269);
   // eigene Extras-Einstellung der Pizzabrötchen bleibt
   const ownExtras = JSON.parse(JSON.stringify(v5));

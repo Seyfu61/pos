@@ -351,7 +351,7 @@ try {
   // Salat: Größe und Dressing (Pflicht)
   await page.locator('.cat', { hasText: 'Salat' }).click();
   await page.locator('.product', { hasText: 'Bauernsalat' }).click();
-  await page.locator('.variant', { hasText: 'groß' }).click();
+  await page.locator('.variant', { hasText: 'groß' }).click(); // Bauernsalat hat klein/groß
   assert.match(await page.locator('.modal-foot .btn.primary').innerText(), /Bitte Dressing wählen/);
   await page.locator('.extras.choice .extra', { hasText: 'Essig+Öl' }).click();
   await page.locator('.modal-foot .btn.primary').click();

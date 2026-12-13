@@ -91,3 +91,17 @@ export function stripAllergens(text) {
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
+
+/**
+ * Unnötige Angaben entfernen, die das Personal ohnehin weiß bzw. die schon ausgewählt werden:
+ * "Preise enthalten Pfand", "Wahlweise mit …" (Sauce/Dressing wird gewählt), "Auf Wunsch mit Knoblauch".
+ */
+export function cleanDesc(desc) {
+  return String(desc ?? '')
+    .replace(/\s*wahlweise mit .*$/i, '')
+    .replace(/^\s*(Preise enthalten Pfand|Auf Wunsch mit Knoblauch)\s*$/i, '')
+    .trim();
+}
+
+/** Größenangabe weglassen, wenn es nur eine Größe gibt ("8 Stück", "30cm" bei Calzone, "0,5 l"). */
+export const dropSingleLabel = (v) => (v.length === 1 && v[0][0] ? [['', v[0][1]]] : v);

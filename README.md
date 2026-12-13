@@ -14,7 +14,8 @@ Reines HTML/CSS/JavaScript ohne Build-Schritt und ohne Server – alle Daten lie
   wenn Lieferadresse oder Lieferkosten fehlen oder die Vorbestell-Uhrzeit schon vorbei ist.
 - **Extras**: Pizza, Calzone und Pizzabrötchen mit den Pizza-Extras (Pizzabrötchen zum Preis der kleinsten Pizza-Größe),
   Burger und Pasta mit eigenen Extras. Artikel mit Extras öffnen beim Antippen den Auswahl-Dialog.
-- **Kurze Bons**: Namenszusätze in Klammern wie „[sehr scharf]“ werden auf den Bons weggelassen.
+- **Kurze Bons**: Namenszusätze in Klammern wie „[sehr scharf]“ werden auf den Bons weggelassen; Größenangaben bei Artikeln mit nur
+  einer Größe („8 Stück“, „30cm“ bei Calzone) und Hinweise wie „Preise enthalten Pfand“ gibt es gar nicht mehr.
 - **Ohne Allergen-Kürzel**: Angaben wie „(2,4,6)“ oder „(a,c)“ werden beim Import der Speisekarte entfernt.
 - **Pizza/Calzone ohne …**: jede Pizza und Calzone hat eine eigene „Ohne“-Auswahl mit ihren Zutaten aus der Speisekarte
   (z. B. Rustica: ohne Tomatensauce / Käse / Salami / Champignons); bei halb/halb für jede Hälfte getrennt.

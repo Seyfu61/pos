@@ -10,7 +10,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { stripAllergens } from '../js/lib/util.js';
+import { cleanDesc, dropSingleLabel, stripAllergens } from '../js/lib/util.js';
 
 const SOURCE_URL = 'https://bringstar.jetzt/rosdorf/pizza-haus-mehr-obernjesa/lieferservice';
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'js', 'data', 'menu.js');
@@ -247,6 +247,9 @@ export function parseMenu(html) {
     for (const item of cat.items) {
       const opts = buildOptions(cat, item);
       if (opts.length) item.opts = opts;
+      // erst nach den Auswahlgruppen: "Wahlweise mit …" liefert die Saucen
+      item.desc = cleanDesc(item.desc);
+      item.v = dropSingleLabel(item.v);
     }
   }
   // Korrekturen, die nichts mehr treffen: Die Quelle wurde inzwischen selbst berichtigt.

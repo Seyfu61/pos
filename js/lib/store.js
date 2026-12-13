@@ -1,7 +1,7 @@
 // Zentraler App-Zustand + alle Aktionen, die Daten verändern.
 
 import * as db from './db.js';
-import { clone, dayKey, normPhone, stripAllergens, uid } from './util.js';
+import { cleanDesc, clone, dayKey, dropSingleLabel, normPhone, stripAllergens, uid } from './util.js';
 import { indexCustomer } from './csv.js';
 import { ORDER_TYPES, autoDeliveryFee, categoryStation, halfPrice, priceForSize, isOpenOrder, orderTotals, sameLine, timeToday } from './order.js';
 import { DEFAULT_SETTINGS, mergeSettings } from '../data/defaults.js';
@@ -64,7 +64,8 @@ export function setView(view) {
 // 6: Allergen-Kürzel entfernt, Pizzabrötchen mit den Pizza-Extras
 // 7: Saucen (BBQ, Süß-sauer, Ketchup, Mayo) unter Beilagen, Knoblauch bei den Pizza-Extras
 // 8: "Ohne"-Auswahl bei Pizza und Calzone · 9: Käserand 30cm 2,50 / 40cm 5,00, nicht bei 40x60
-export const MENU_SCHEMA = 9;
+// 10: einzige Größe ohne Angabe ("8 Stück", "30cm" …), überflüssige Beschreibungen entfernt
+export const MENU_SCHEMA = 10;
 
 // Preise, die ab einer Stufe neu gelten (ID -> Stufe); werden aus der mitgelieferten Karte übernommen.
 const PRICE_SINCE = { 12927: 9 };
@@ -118,6 +119,9 @@ export function migrateMenu(menu, seed = seedMenu()) {
       removed.map((p) => p.cat).filter((id) => !products.some((p) => p.cat === id) && categories.find((c) => c.id === id)?.isExtras),
     );
     categories = categories.filter((c) => !emptied.has(c.id)).map((c) => (emptied.has(c.extras) ? { ...c, extras: null } : c));
+  }
+  if (from < 10) {
+    for (let i = 0; i < products.length; i++) products[i] = { ...products[i], desc: cleanDesc(products[i].desc), v: dropSingleLabel(products[i].v) };
   }
   if (from < 6) {
     // Allergen-/Zusatzstoff-Kürzel aus Namen, Beschreibungen und Auswahl entfernen
